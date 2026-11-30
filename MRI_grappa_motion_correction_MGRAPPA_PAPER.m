@@ -7,6 +7,7 @@
 % Fourth change: May 28, 2024; June 6, 2024.
 % Fifth change: January 28, 2026; March 3, 2026
 % Sixth change: October 22, 2026
+% Seventh change: November 24: Axial data processing
 
 close all
 clear all
@@ -52,13 +53,13 @@ currdir = pwd;
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%% Vary theta
-%x_eq_y = false;
-%%theta_deg_range = [-30:5:30];
-%%theta_deg_range = [-30:5:-5,-4:1:4,5:5:30];
-%theta_deg_range = [-30:1:30];
-%x_offset_range = 0;
-%y_offset_range = 0;
-%plotcomposite = true;
+x_eq_y = false;
+%theta_deg_range = [-30:5:30];
+%theta_deg_range = [-30:5:-5,-4:1:4,5:5:30];
+theta_deg_range = [-30:1:30];
+x_offset_range = 0;
+y_offset_range = 0;
+plotcomposite = true;
 
 %%% Vary X
 %x_eq_y = false;
@@ -70,13 +71,13 @@ currdir = pwd;
 %plotcomposite = true;
 
 %%% Vary Y
-x_eq_y = false;
-theta_deg_range = 0;
-x_offset_range = 0;
-%y_offset_range = [-30:5:30];
-%y_offset_range = [-30:5:-5,-4:1:4,5:5:30];
-y_offset_range = [-30:1:30];
-plotcomposite = true;
+%x_eq_y = false;
+%theta_deg_range = 0;
+%x_offset_range = 0;
+%%y_offset_range = [-30:5:30];
+%%y_offset_range = [-30:5:-5,-4:1:4,5:5:30];
+%y_offset_range = [-30:1:30];
+%plotcomposite = true;
 
 %%% Vary X and Y together 
 %theta_deg_range = 9;
@@ -99,7 +100,8 @@ shrink_brain = false;
 %slice_offsets = [-40, -30, -20, -10, 0, 10, 20, 30, 40];
 %slice_offsets = [-40:40]; % Maximum number of slices -- dicom file
 
-slice_offsets = [-68:12]; % For sub-02_ses-01_T1w.nii
+%slice_offsets = [-68:12]; % For sub-02_ses-01_T1w.nii
+slice_offsets = [-20:50]; % For sub-02_ses-01_T1w.nii
 %slice_offsets = [-1:1]; % For sub-02_ses-01_T1w.nii
 
 err_l2 = zeros(size(x_offset_range,2)*size(y_offset_range,2),length(slice_offsets));
