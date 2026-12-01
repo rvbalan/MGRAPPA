@@ -7,7 +7,7 @@
 % Fourth change: May 28, 2024; June 6, 2024.
 % Fifth change: January 28, 2026; March 3, 2026
 % Sixth change: October 22, 2026
-% Seventh change: November 24: Axial data processing
+% Seventh change: November 24: Axial data processing & SSIM
 
 close all
 clear all
@@ -104,10 +104,14 @@ shrink_brain = false;
 slice_offsets = [-20:50]; % For sub-02_ses-01_T1w.nii
 %slice_offsets = [-1:1]; % For sub-02_ses-01_T1w.nii
 
-err_l2 = zeros(size(x_offset_range,2)*size(y_offset_range,2),length(slice_offsets));
-err_l1 = zeros(size(x_offset_range,2)*size(y_offset_range,2),length(slice_offsets));
-err_l2_corrected = zeros(size(x_offset_range,2)*size(y_offset_range,2),length(slice_offsets));
-err_l1_corrected = zeros(size(x_offset_range,2)*size(y_offset_range,2),length(slice_offsets));
+err_l2 = zeros(size(x_offset_range,2)*size(y_offset_range,2)*size(theta_deg_range,2),length(slice_offsets));
+err_l1 = zeros(size(x_offset_range,2)*size(y_offset_range,2)*size(theta_deg_range,2),length(slice_offsets));
+err_l2_corrected = zeros(size(x_offset_range,2)*size(y_offset_range,2)*size(theta_deg_range,2),length(slice_offsets));
+err_l1_corrected = zeros(size(x_offset_range,2)*size(y_offset_range,2)*size(theta_deg_range,2),length(slice_offsets));
+
+% SSIM performance measures (Structural Similarity Index)
+err_ssim = zeros(size(x_offset_range,2)*size(y_offset_range,2)*size(theta_deg_range,2),length(slice_offsets));
+err_ssim_corrected = zeros(size(x_offset_range,2)*size(y_offset_range,2)*size(theta_deg_range,2),length(slice_offsets));
 
 for slice_offset_ind = 1 : length(slice_offsets)
 slice_offset = slice_offsets(slice_offset_ind)
@@ -194,13 +198,17 @@ for theta_ind = 1:size(theta_deg_range,2) % rotation angle
             end
 
 
-
+            % GRAPPA Performance Measures
             err_l2(err_ind,slice_offset_ind) = vnorm(image_mask.*(rot_image-grappa_rot_image),2);
             err_l1(err_ind,slice_offset_ind) = vnorm(image_mask.*(rot_image-grappa_rot_image),1);
+            err_ssim(err_ind,slice_offset_ind) = ssim(image_mask.*grappa_rot_image,image_mask.*rot_image);
 
+            % MGRAPPA Performance Measures
             err_l2_corrected(err_ind,slice_offset_ind) = vnorm(image_mask.*(rot_image-grappa_rot_image_fixed_calib),2);
             err_l1_corrected(err_ind,slice_offset_ind) = vnorm(image_mask.*(rot_image-grappa_rot_image_fixed_calib),1);
-            err_ind = err_ind + 1;
+            err_ssim_corrected(err_ind,slice_offset_ind) = ssim(image_mask.*grappa_rot_image_fixed_calib,image_mask.*rot_image);            
+            
+            err_ind = err_ind + 1; % increment to next theta/x/y value
         end
     end
 end
@@ -412,7 +420,7 @@ figure
     exportgraphics(gcf,sprintf('%sresiduals_uncropped%i_composite_NewNormalization.jpg',filename_string,slice_offset),'Resolution',600)
     cd(currdir);
 
-% L2 errors
+% RMSE: L2 errors
 figure
 
 %     subplot(1,2,1)
@@ -433,11 +441,36 @@ figure
     exportgraphics(gcf,sprintf('%sL2error%i.jpg',filename_string,slice_offset),'Resolution',300)
     cd(currdir);
 
+
+    % SSIM: Structural Similarity Index
+    figure
+
+    %     subplot(1,2,1)
+    plot(plot_range,err_ssim_corrected(:,slice_offset_ind),...
+        plot_range,err_ssim(:,slice_offset_ind),'LineWidth',2);
+    legend({'MGrappa','Grappa'});
+    title(sprintf('SSIM'));
+    xlabel(plot_xlabel);
+    if (strcmp(filename_string , 'theta'))
+        xticks([-30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30]) % Same range for theta and xoffset
+    else
+        xticks([-30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30])
+    end
+    ax = gca;
+    ax.FontSize = 20;
+
+    cd(resultsfoldername);
+    exportgraphics(gcf,sprintf('%sSSIM%i.jpg',filename_string,slice_offset),'Resolution',300)
+    cd(currdir);
+
+
 end
 
 end
 
 %%% Bar plot
+
+% RMSE
 figure
 
 errorbar(plot_range,mean(err_l2_corrected,2),std(err_l2_corrected,1,2),'b');
@@ -487,8 +520,63 @@ exportgraphics(gcf,sprintf('%sL2error_error_nobars.jpg',filename_string),...
     'Resolution',600)
 cd(currdir);
 
+
+% SSIM
+figure
+
+errorbar(plot_range,mean(err_ssim_corrected,2),std(err_ssim_corrected,1,2),'b');
+hold on
+errorbar(plot_range,mean(err_ssim,2),std(err_ssim,1,2),'r');
+legend({'MGrappa','Grappa'},'Location','north');
+%title(sprintf('SSIM'));
+xlabel(plot_xlabel);
+ylabel(plot_ylabel);
+if (strcmp(filename_string , 'theta'))
+    xticks([-30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30])
+else
+    xticks([-30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30])
+end
+
+ax = gca;
+ax.FontSize = 20;
+
+cd(resultsfoldername);
+exportgraphics(gcf,sprintf('%sSSIM_errorbars.jpg',filename_string),...
+    'Resolution',600)
+cd(currdir);
+
+% Same figure, no bar plot
+figure
+
+plot(plot_range,mean(err_ssim_corrected,2),'LineWidth',2);
+hold on
+plot(plot_range,mean(err_ssim,2),'LineWidth',2);
+grid on
+grid minor
+legend({'MGrappa','Grappa'},'Location','north');
+%title(sprintf('SSIM'));
+xlabel(plot_xlabel);
+ylabel(plot_ylabel);
+if (strcmp(filename_string , 'theta'))
+    xticks([-30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30])
+else
+    xticks([-30 -25 -20 -15 -10 -5 0 5 10 15 20 25 30])
+end
+
+ax = gca;
+ax.FontSize = 20;
+
+cd(resultsfoldername);
+exportgraphics(gcf,sprintf('%sSSIM_error_nobars.jpg',filename_string),...
+    'Resolution',600)
+cd(currdir);
+
+
+
 %%%%% Save results, other than figures
 cd(resultsfoldername);
+
+% L2
 save(sprintf('%sL2error.mat',filename_string),'plot_range','err_l2_corrected','err_l2')
 
 writematrix(err_l2_corrected,sprintf('%s_err_l2_corrected.csv',filename_string))
@@ -498,6 +586,18 @@ writematrix(std(err_l2_corrected,1,2),sprintf('%s_err_l2_corrected_std.csv',file
 writematrix(err_l2,sprintf('%s_err_l2.csv',filename_string))
 writematrix(mean(err_l2,2),sprintf('%s_err_l2_mean.csv',filename_string))
 writematrix(std(err_l2,1,2),sprintf('%s_err_l2_std.csv',filename_string))
+
+% SSIM
+save(sprintf('%sSSIM.mat',filename_string),'plot_range','err_ssim_corrected','err_ssim')
+
+writematrix(err_ssim_corrected,sprintf('%s_err_ssim_corrected.csv',filename_string))
+writematrix(mean(err_ssim_corrected,2),sprintf('%s_err_ssim_corrected_mean.csv',filename_string))
+writematrix(std(err_ssim_corrected,1,2),sprintf('%s_err_ssim_corrected_std.csv',filename_string))
+
+writematrix(err_ssim,sprintf('%s_err_ssim.csv',filename_string))
+writematrix(mean(err_ssim,2),sprintf('%s_err_ssim_mean.csv',filename_string))
+writematrix(std(err_ssim,1,2),sprintf('%s_err_ssim_std.csv',filename_string))
+
 
 writematrix(plot_range,sprintf('%s_plot_range.csv',filename_string))
 cd(currdir);
